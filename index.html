@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b1a10">
+<link rel="icon" href="icone-192.png">
+<title>Assinatura de retirada</title>
+<style>
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#2b1a10;color:#fff6e6;text-align:center}
+main{padding:16px;max-width:640px;margin:auto}
+h1{font-size:18px;margin:8px 0}
+#espera{margin-top:30vh;font-size:20px;opacity:.8}
+#dados{background:#3a251a;border-radius:10px;padding:12px;text-align:left;font-size:17px;line-height:1.5}
+canvas{background:#fff;border-radius:10px;width:100%;height:240px;touch-action:none;margin-top:12px}
+button{font-size:18px;padding:14px 20px;margin:10px 6px;border:0;border-radius:8px;background:#c9a36b;color:#2b1a10;font-weight:700}
+#limpar{background:#6b4a36;color:#fff6e6}
+#erro,#erro-login{color:#ff9b9b;min-height:22px}
+#entrar{margin-top:20vh}#senha{width:100%;box-sizing:border-box;font-size:20px;padding:14px;border-radius:8px;border:0;margin:12px 0}
+#avisos{margin-top:24px;font-size:15px;opacity:.9}#notif-st{margin-top:6px}
+</style></head><body><main>
+<section id="entrar" hidden>
+  <h1>Portaria · assinatura</h1>
+  <p>Digite a senha da portaria. Só precisa fazer uma vez neste celular.</p>
+  <input id="senha" type="password" autocomplete="current-password" placeholder="Senha da portaria">
+  <div id="erro-login"></div>
+  <button id="entrar-ok">Entrar</button>
+</section>
+<div id="espera">Aguardando uma retirada…</div>
+<div id="avisos"><button id="notif" hidden>Ativar notificações</button><div id="notif-st"></div></div>
+<section id="tela" hidden>
+  <h1>Confirme a retirada e assine</h1>
+  <div id="dados"></div>
+  <canvas id="c"></canvas>
+  <div id="erro"></div>
+  <button id="limpar">Limpar</button><button id="ok">Confirmar assinatura</button>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const SB = { login: "portaria@framingos.app", url: "https://jzdmnwdwgcubpxzonhkw.supabase.co", chave: "sb_publishable_4vvnJcLfuUf5KjE0lYVyMA_2tSjyudY" };
+const SESSAO = "portaria_sessao";
+const sessao = () => { try { return JSON.parse(localStorage.getItem(SESSAO)); } catch (e) { return null; } };
+async function pegarToken(tipo, dados) {
+  const r = await fetch(SB.url + "/auth/v1/token?grant_type=" + tipo, { method: "POST", headers: { apikey: SB.chave, "Content-Type": "application/json" }, body: JSON.stringify(dados) });
+  if (!r.ok) throw new Error(String(r.status));
+  const d = await r.json();
+  localStorage.setItem(SESSAO, JSON.stringify({ token: d.access_token, renova: d.refresh_token, ate: Date.now() + d.expires_in * 1000 }));
+}
+async function cab() {
+  let s = sessao();
+  if (!s) throw new Error("sem login");
+  if (Date.now() > s.ate - 60000) {
+    try { await pegarToken("refresh_token", { refresh_token: s.renova }); }
+    catch (e) { if (e.message === "400" || e.message === "401") { localStorage.removeItem(SESSAO); mostrarLogin(); } throw e; }
+    s = sessao();
+  }
+  return { apikey: SB.chave, Authorization: "Bearer " + s.token, "Content-Type": "application/json" };
+}
+function mostrarLogin() { atual = null; $("tela").hidden = true; $("espera").hidden = true; $("avisos").hidden = true; $("entrar").hidden = false; }
+function mostrarEspera() { $("entrar").hidden = true; $("espera").hidden = false; $("avisos").hidden = false; }
+$("entrar-ok").onclick = async () => {
+  $("erro-login").textContent = "Entrando…";
+  try { await pegarToken("password", { email: SB.login, password: $("senha").value }); $("senha").value = ""; $("erro-login").textContent = ""; mostrarEspera(); estadoNotificacao(); }
+  catch (e) { $("erro-login").textContent = e.message === "400" || e.message === "401" ? "Senha incorreta." : "Sem conexão. Tente de novo."; }
+};
+let atual = null, riscou = false, desenhando = false;
+const tela = $("c"), ctx = tela.getContext("2d");
+
+function ajustar() {
+  tela.width = tela.clientWidth * 2;
+  tela.height = tela.clientHeight * 2;
+  ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.strokeStyle = "#111";
+}
+function ponto(e) {
+  const r = tela.getBoundingClientRect();
+  return [(e.clientX - r.left) * tela.width / r.width, (e.clientY - r.top) * tela.height / r.height];
+}
+tela.addEventListener("pointerdown", e => { desenhando = true; riscou = true; const [x, y] = ponto(e); ctx.beginPath(); ctx.moveTo(x, y); tela.setPointerCapture(e.pointerId); });
+tela.addEventListener("pointermove", e => { if (!desenhando) return; const [x, y] = ponto(e); ctx.lineTo(x, y); ctx.stroke(); });
+tela.addEventListener("pointerup", () => { desenhando = false; });
+function limpar() { ctx.clearRect(0, 0, tela.width, tela.height); riscou = false; }
+$("limpar").onclick = limpar;
+
+async function buscar() {
+  if (atual || !sessao()) return;
+  try {
+    const r = await fetch(SB.url + "/rest/v1/assinaturas?status=eq.pendente&order=criado.asc&limit=1&select=id,resumo", { headers: await cab() });
+    const lista = await r.json();
+    if (!lista.length) return;
+    atual = lista[0];
+    const d = atual.resumo;
+    $("dados").innerHTML = "<b>Protocolo Nº " + d.protocolo + "</b><br>" + d.nome + "<br>Documento: " + d.doc + "<br>Unidade: " + d.unidade + "<br><b>" + d.qtd + " pacote(s)</b>";
+    $("espera").hidden = true; $("tela").hidden = false; $("erro").textContent = "";
+    ajustar(); limpar();
+  } catch (e) {}
+}
+$("ok").onclick = async () => {
+  if (!riscou) { $("erro").textContent = "Assine no quadro branco antes de confirmar."; return; }
+  // fundo branco para a imagem final
+  const fim = document.createElement("canvas"); fim.width = tela.width; fim.height = tela.height;
+  const f = fim.getContext("2d"); f.fillStyle = "#fff"; f.fillRect(0, 0, fim.width, fim.height); f.drawImage(tela, 0, 0);
+  try {
+    const r = await fetch(SB.url + "/rest/v1/assinaturas?id=eq." + atual.id, { method: "PATCH", headers: { ...(await cab()), Prefer: "return=minimal" },
+      body: JSON.stringify({ status: "assinado", assinatura: fim.toDataURL("image/png") }) });
+    if (!r.ok) throw new Error(r.status);
+    atual = null; $("tela").hidden = true; $("espera").hidden = false; $("espera").textContent = "Assinatura enviada. Obrigado!";
+    setTimeout(() => { $("espera").textContent = "Aguardando uma retirada…"; }, 2500);
+  } catch (e) { $("erro").textContent = "Não foi possível enviar. Verifique a internet e toque de novo."; }
+};
+if (sessao()) mostrarEspera(); else mostrarLogin();
+buscar(); setInterval(buscar, 2000);
+const VAPID = "BPOkNNX67AgMMfkwYn5nhID10-XkYkcMCdtX-9UUQfqjEecwDrI0_yNj4u0kWEpWJdCAkl8Ee_yEk_8xcJ7Bd2Y";
+const b64 = s => Uint8Array.from(atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+let registro = null;
+
+async function estadoNotificacao() {
+  const st = $("notif-st"), botao = $("notif");
+  if (!("Notification" in window) || !("PushManager" in window)) { st.textContent = "Este navegador não recebe notificações. Use o Chrome."; return; }
+  if (Notification.permission === "denied") { st.textContent = "Notificações bloqueadas. Libere nas configurações do site (cadeado ao lado do endereço)."; botao.hidden = true; return; }
+  const insc = registro && await registro.pushManager.getSubscription();
+  if (Notification.permission === "granted" && insc) { st.textContent = "Notificações ativas neste celular."; botao.hidden = true; return; }
+  botao.hidden = false;
+}
+async function ativarNotificacao() {
+  try {
+    if (await Notification.requestPermission() !== "granted") return estadoNotificacao();
+    const insc = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+    const dados = insc.toJSON();
+    const id = dados.endpoint.slice(-40);
+    const r = await fetch(SB.url + "/rest/v1/inscricoes_push", { method: "POST", headers: { ...(await cab()), Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ id, assinatura: dados }) });
+    if (!r.ok) throw new Error(r.status);
+    $("notif-st").textContent = "Notificações ativas neste celular.";
+    $("notif").hidden = true;
+  } catch (e) { $("notif-st").textContent = "Não consegui ativar as notificações. Toque de novo."; }
+}
+$("notif").onclick = ativarNotificacao;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { registro = r; return navigator.serviceWorker.ready; }).then(r => { registro = r; estadoNotificacao(); }).catch(() => {});
+// mantém a tela do celular acesa enquanto espera
+async function manterTela() { try { await navigator.wakeLock.request("screen"); } catch (e) {} }
+manterTela(); document.addEventListener("visibilitychange", () => { if (!document.hidden) manterTela(); });
+</script></main></body></html>
