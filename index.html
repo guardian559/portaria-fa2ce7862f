@@ -4,7 +4,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2b1a10">
 <link rel="icon" href="icone-192.png">
-<title>Assinatura de retirada</title>
+<title>Assinatura · Portaria</title>
 <style>
 body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#2b1a10;color:#fff6e6;text-align:center}
 main{padding:16px;max-width:640px;margin:auto}
@@ -25,10 +25,10 @@ button{font-size:18px;padding:14px 20px;margin:10px 6px;border:0;border-radius:8
   <div id="erro-login"></div>
   <button id="entrar-ok">Entrar</button>
 </section>
-<div id="espera">Aguardando uma retirada…</div>
+<div id="espera">Aguardando uma assinatura…</div>
 <div id="avisos"><button id="notif" hidden>Ativar notificações</button><div id="notif-st"></div></div>
 <section id="tela" hidden>
-  <h1>Confirme a retirada e assine</h1>
+  <h1 id="tela-titulo">Confirme a retirada e assine</h1>
   <div id="dados"></div>
   <canvas id="c"></canvas>
   <div id="erro"></div>
@@ -88,7 +88,9 @@ async function buscar() {
     if (!lista.length) return;
     atual = lista[0];
     const d = atual.resumo;
-    $("dados").innerHTML = "<b>Protocolo Nº " + d.protocolo + "</b><br>" + d.nome + "<br>Documento: " + d.doc + "<br>Unidade: " + d.unidade + "<br><b>" + d.qtd + " pacote(s)</b>";
+    const rec = d.tipo === "in", esc = t => String(t == null ? "" : t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    $("tela-titulo").textContent = rec ? "Confirme o recebimento e assine" : "Confirme a retirada e assine";
+    $("dados").innerHTML = "<b>" + (rec ? "Recebimento" : "Retirada") + " · Protocolo Nº " + esc(d.protocolo) + "</b><br>" + esc(d.nome) + (rec ? " (entregador)" : "") + "<br>Documento: " + esc(d.doc || "-") + (rec && d.transp ? "<br>Transportadora: " + esc(d.transp) : "") + (d.unidade ? "<br>Unidade: " + esc(d.unidade) : "") + "<br><b>" + d.qtd + " pacote(s)</b>";
     $("espera").hidden = true; $("tela").hidden = false; $("erro").textContent = "";
     ajustar(); limpar();
   } catch (e) {}
@@ -103,7 +105,7 @@ $("ok").onclick = async () => {
       body: JSON.stringify({ status: "assinado", assinatura: fim.toDataURL("image/png") }) });
     if (!r.ok) throw new Error(r.status);
     atual = null; $("tela").hidden = true; $("espera").hidden = false; $("espera").textContent = "Assinatura enviada. Obrigado!";
-    setTimeout(() => { $("espera").textContent = "Aguardando uma retirada…"; }, 2500);
+    setTimeout(() => { $("espera").textContent = "Aguardando uma assinatura…"; }, 2500);
   } catch (e) { $("erro").textContent = "Não foi possível enviar. Verifique a internet e toque de novo."; }
 };
 if (sessao()) mostrarEspera(); else mostrarLogin();

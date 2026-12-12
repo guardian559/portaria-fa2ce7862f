@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Livro de Protocolo de Encomendas</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="css/style.css?v=16">
+</head>
+<body>
+
+<header class="mast">
+  <img class="water" src="img/logo-latao.png" alt="" aria-hidden="true">
+  <div class="mast-in">
+    <div class="ident">
+      <img class="mark" src="img/logo-original.png" alt="Logotipo do condomínio">
+      <div>
+        <div class="kicker">Portaria</div>
+        <h1>Livro de Protocolo de Encomendas</h1>
+      </div>
+    </div>
+    <div class="clock"><div id="clk-t">--:--</div><div id="clk-d">—</div></div>
+  </div>
+  <div class="figures" aria-label="Resumo do dia">
+    <div class="fig"><b id="stGuard">–</b><span>Volumes em guarda</span></div>
+    <div class="fig"><b id="stIn">–</b><span>Recebidos hoje</span></div>
+    <div class="fig"><b id="stOut">–</b><span>Retirados hoje</span></div>
+    <div class="fig"><b id="stNext">–</b><span>Próximo protocolo</span></div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Seções">
+  <div class="tabs-in" role="tablist">
+    <div class="grp">
+      <span class="gl">Registrar</span>
+      <button type="button" role="tab" id="tab-in" class="tab in" aria-selected="true">Recebimento</button>
+      <button type="button" role="tab" id="tab-out" class="tab out" aria-selected="false">Retirada</button>
+    </div>
+    <div class="grp">
+      <span class="gl">Consultar</span>
+      <button type="button" role="tab" id="tab-hin" class="tab in" aria-selected="false">Histórico de recebimentos</button>
+      <button type="button" role="tab" id="tab-hout" class="tab out" aria-selected="false">Histórico de retiradas</button>
+    </div>
+  </div>
+</nav>
+<div class="aviso" id="aviso" hidden></div>
+
+<main class="page">
+
+  <!-- ============ REGISTRAR ============ -->
+  <section id="view-reg" class="reg">
+    <div class="panel">
+      <h2><span class="step">1</span>Fotografar os volumes</h2>
+      <p class="help">Tire uma foto de cada pacote. Cada foto conta como um volume.</p>
+      <div class="live hide" id="live">
+        <video id="vid" muted playsinline autoplay></video>
+        <span class="on">Ao vivo</span>
+        <span class="hint">Barra de espaço = foto</span>
+      </div>
+      <div class="camstat" id="camstat">Iniciando a câmera…</div>
+      <div class="camrow">
+        <button type="button" class="shoot" id="shoot">Fotografar volume <kbd>Espaço</kbd></button>
+        <select id="cam-sel" aria-label="Escolher câmera" hidden></select>
+      </div>
+      <div class="camopts">
+        <label class="chk"><input type="checkbox" id="snd" checked> Som ao fotografar</label>
+        <label class="chk"><input type="checkbox" id="flip"> Inverter imagem</label>
+        <button type="button" class="lnk" id="pickfile">Enviar foto de um arquivo</button>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+      </div>
+
+      <div id="ph-in">
+        <div class="count"><b id="n-in">0</b><span>volume(s) fotografado(s)</span><button type="button" class="lnk dng" id="clr-in">Descartar fotos</button></div>
+        <div class="thumbs" id="th-in"></div>
+      </div>
+      <div id="ph-out" hidden>
+        <div class="count"><b id="n-out">0</b><span>volume(s) fotografado(s)</span><button type="button" class="lnk dng" id="clr-out">Descartar fotos</button></div>
+        <div class="thumbs" id="th-out"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-in">
+      <h2><span class="step">2</span>Dados do entregador</h2>
+      <p class="help">Preencha depois de fotografar todos os volumes.</p>
+      <form id="f-in" autocomplete="off">
+        <label for="i-transp">Transportadora / empresa</label>
+        <input id="i-transp" list="transps" required placeholder="Correios, Mercado Livre, Shopee…">
+        <datalist id="transps"><option value="Correios"><option value="Mercado Livre"><option value="Shopee"><option value="Amazon"><option value="Jadlog"><option value="Loggi"><option value="Total Express"><option value="iFood / Rappi"><option value="Outra"></datalist>
+        <label for="i-nome">Nome do entregador</label>
+        <input id="i-nome" autocomplete="off" required>
+        <div class="row">
+          <div><label for="i-doc">Documento (RG/CPF)</label><input id="i-doc" required></div>
+          <div><label for="i-tel">Telefone</label><input id="i-tel" type="tel" inputmode="tel" required></div>
+        </div>
+        <label for="i-un">Unidade de destino <em>(opcional)</em></label>
+        <input id="i-un" placeholder="Ex.: Bloco B, 302">
+        <div class="when">Data e hora: <span id="w-in"></span><button type="button" class="lnk" id="adj-in">Ajustar</button></div>
+        <input type="datetime-local" id="dt-in" hidden>
+        <button class="save" type="submit">Registrar recebimento</button>
+      </form>
+      <div class="toast" id="to-in" role="status"></div>
+    </div>
+
+    <div class="panel" id="p-out" hidden>
+      <h2><span class="step">2</span>Dados do morador</h2>
+      <p class="help">Preencha depois de fotografar todos os volumes.</p>
+      <form id="f-out" autocomplete="off">
+        <label for="o-nome">Nome do morador</label>
+        <input id="o-nome" autocomplete="off" required>
+        <div class="row">
+          <div><label for="o-doc">Documento (RG/CPF)</label><input id="o-doc" required></div>
+          <div><label for="o-un">Unidade</label><input id="o-un" required placeholder="Ex.: Bloco B, 302"></div>
+        </div>
+        <div class="when">Data e hora: <span id="w-out"></span><button type="button" class="lnk" id="adj-out">Ajustar</button></div>
+        <input type="datetime-local" id="dt-out" hidden>
+        <button class="save" type="submit">Registrar retirada</button>
+      </form>
+      <div class="toast" id="to-out" role="status"></div>
+    </div>
+  </section>
+
+  <!-- ============ HISTÓRICO ============ -->
+  <section id="view-hist" hidden>
+    <div class="print-head">
+      <img src="img/logo-marrom.png" alt="">
+      <div><b id="print-title">Livro de Protocolo de Encomendas</b><span id="print-info"></span></div>
+    </div>
+
+    <div class="hist-h"><h2 id="hist-title">Histórico</h2><span id="bk-count"></span></div>
+
+    <div class="toolbar">
+      <div class="search">
+        <svg class="lupa" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="15.5" y1="15.5" x2="21" y2="21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" autocomplete="off" placeholder="Buscar por transportadora, nome, unidade, documento, telefone, data ou hora…" aria-label="Buscar no histórico">
+        <button type="button" id="q-clr" class="q-clr" aria-label="Limpar busca" hidden>×</button>
+      </div>
+      <label class="fld">Período
+        <select id="fper">
+          <option value="today">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="all">Todo o período</option>
+        </select>
+      </label>
+      <label class="fld">Data específica
+        <input type="date" id="fdia">
+      </label>
+      <button type="button" class="btn" id="b-clr">Limpar filtros</button>
+    </div>
+
+    <div class="subbar">
+      <span id="q-note" class="note"></span>
+      <div class="acts">
+        <button type="button" class="btn" id="b-print">Imprimir</button>
+        <button type="button" class="btn" id="b-csv">Exportar planilha (CSV)</button>
+        <button type="button" class="btn" id="b-bkp">Exportar histórico (ZIP)</button>
+        <button type="button" class="btn" id="b-rst">Importar histórico</button>
+        <input type="file" id="rst-file" accept=".zip,application/zip" hidden>
+      </div>
+    </div>
+
+    <div class="toast" id="to-log" role="status"></div>
+
+    <div class="tablewrap" id="tw">
+      <table id="tbl"><thead id="thead"></thead><tbody id="rows"></tbody></table>
+    </div>
+    <div class="empty" id="empty" hidden></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div>
+    <span id="rodape">Dados e fotos ficam salvos neste computador, neste navegador. A cada 3 meses (ou 1 GB) o histórico precisa ser exportado.</span>
+    <span id="stor"></span>
+    <span id="sinc"></span>
+  </div>
+</footer>
+
+<div class="modal" id="senha-modal" hidden>
+  <form class="modal-box" id="senha-form">
+    <h2>Confirme a senha</h2>
+    <p id="senha-txt"></p>
+    <input type="password" id="senha-in" autocomplete="off" placeholder="Senha">
+    <div class="erro" id="senha-erro"></div>
+    <div class="modal-act"><button type="button" class="btn" id="senha-cancel">Cancelar</button><button type="submit" class="btn" id="senha-ok">Apagar</button></div>
+  </form>
+</div>
+<div class="modal" id="ex-modal" hidden>
+  <div class="modal-box">
+    <h2>Exportação obrigatória do histórico</h2>
+    <p id="ex-motivo"></p>
+    <p id="ex-info"></p>
+    <div class="modal-act col">
+      <button type="button" class="btn" id="ex-1">Exportar histórico (ZIP) e limpar</button>
+      <button type="button" class="btn" id="ex-2" disabled>Concluir</button>
+    </div>
+    <div class="erro" id="ex-st"></div>
+  </div>
+</div>
+<div class="modal" id="ass-modal" hidden>
+  <div class="modal-box">
+    <h2 id="ass-titulo">Assinatura do morador</h2>
+    <p id="ass-st"></p>
+    <textarea id="ass-texto" rows="6" readonly hidden></textarea>
+    <div class="modal-act">
+      <button type="button" class="btn" id="ass-copiar" hidden>Copiar texto</button>
+      <button type="button" class="btn" id="ass-baixar" hidden>Baixar anexos</button>
+      <button type="button" class="btn" id="ass-compartilhar" hidden>Compartilhar (WhatsApp)</button>
+      <button type="button" class="btn" id="ass-fechar">Pular assinatura</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="sig-modal" hidden>
+  <div class="modal-box sig">
+    <h2 id="sig-titulo">Assinatura</h2>
+    <p id="sig-dados"></p>
+    <canvas id="sig-c"></canvas>
+    <div class="erro" id="sig-erro"></div>
+    <div class="modal-act"><button type="button" class="btn" id="sig-pular">Pular</button><button type="button" class="btn" id="sig-limpar">Limpar</button><button type="button" class="btn" id="sig-ok">Confirmar assinatura</button></div>
+  </div>
+</div>
+<div class="modal" id="login-modal" hidden>
+  <form class="modal-box" id="login-form">
+    <h2>Entrar na portaria</h2>
+    <p>Digite a senha da portaria para sincronizar os registros entre os aparelhos e usar a assinatura no celular. Só precisa fazer uma vez neste aparelho.</p>
+    <input type="password" id="login-in" autocomplete="current-password" placeholder="Senha da portaria">
+    <div class="erro" id="login-erro"></div>
+    <div class="modal-act"><button type="button" class="btn" id="login-cancel">Agora não</button><button type="submit" class="btn">Entrar</button></div>
+  </form>
+</div>
+<datalist id="pes-in"></datalist>
+<datalist id="pes-out"></datalist>
+<div class="modal" id="ed-modal" hidden>
+  <form class="modal-box" id="ed-form">
+    <h2 id="ed-titulo">Editar registro</h2>
+    <div id="ed-campos"></div>
+    <div class="erro" id="ed-erro"></div>
+    <div class="modal-act"><button type="button" class="btn" id="ed-cancel">Cancelar</button><button type="submit" class="btn">Salvar alterações</button></div>
+  </form>
+</div>
+<script src="js/config.js?v=16"></script>
+<script src="js/zip.js?v=16"></script>
+<script src="js/app.js?v=16"></script>
+</body>
+</html>

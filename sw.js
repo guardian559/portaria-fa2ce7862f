@@ -1,6 +1,6 @@
 // guarda a página e recebe as notificações de nova assinatura
-const ARQ = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png"];
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open("assinatura-v2").then(c => Promise.all(ARQ.map(a => c.add(a).catch(() => {}))))); });
+const ARQ = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./badge-96.png"];
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open("assinatura-v3").then(c => Promise.all(ARQ.map(a => c.add(a).catch(() => {}))))); });
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   if (e.request.url.includes("supabase.co")) return;
@@ -10,9 +10,9 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data.json(); } catch (x) {}
-  e.waitUntil(self.registration.showNotification(d.titulo || "Retirada para assinar", {
-    body: d.texto || "Abra para o morador assinar.",
-    icon: "icone-192.png", badge: "icone-192.png", tag: "retirada", renotify: true,
+  e.waitUntil(self.registration.showNotification(d.titulo || "Assinatura pendente", {
+    body: d.texto || "Abra para assinar.",
+    icon: "icone-192.png", badge: "badge-96.png", tag: "assinatura", renotify: true,
     requireInteraction: true, vibrate: [300, 150, 300]
   }));
 });
